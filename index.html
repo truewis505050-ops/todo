@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>Ultimate Todo</title>
+
+<style>
+:root {
+    --bg:#eef2f7; --card:#fff; --text:#000; --item:#f3f4f6; --accent:#6c63ff;
+}
+.dark {
+    --bg:#0f172a; --card:#1e293b; --text:#fff; --item:#334155;
+}
+*{box-sizing:border-box}
+body{
+    margin:0; min-height:100vh; background:var(--bg);
+    font-family:"Segoe UI"; color:var(--text);
+    display:flex; justify-content:center; align-items:center;
+    transition:.3s;
+}
+.app{
+    width:380px; background:var(--card); border-radius:20px;
+    padding:20px; box-shadow:0 20px 40px rgba(0,0,0,.2);
+}
+header{
+    display:flex; justify-content:space-between; align-items:center;
+}
+button{
+    border:none; border-radius:10px; padding:6px 10px;
+    cursor:pointer; background:var(--accent); color:#fff;
+}
+.toggle{background:none;color:var(--text);font-size:18px}
+input,select{
+    width:100%; padding:8px; margin-top:6px;
+    border-radius:10px; border:none; background:var(--item); color:var(--text);
+}
+.progress{
+    height:6px; background:#ddd; border-radius:10px; overflow:hidden; margin:10px 0;
+}
+.bar{height:100%; background:var(--accent); width:0%; transition:.3s}
+ul{list-style:none;padding:0;margin:0}
+li{
+    background:var(--item); padding:10px; border-radius:14px;
+    margin-bottom:8px; display:flex; justify-content:space-between;
+    align-items:center; cursor:grab;
+    animation:fadeIn .3s;
+}
+.done{text-decoration:line-through;opacity:.5}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}}
+</style>
+</head>
+
+<body>
+<div class="app">
+<header>
+    <h2>🧠 Ultimate Todo</h2>
+    <button class="toggle" onclick="toggleDark()">🌙</button>
+</header>
+
+<input id="text" placeholder="要做什麼？">
+<input id="time" type="time">
+<select id="tag">
+    <option>生活</option><option>學校</option><option>工作</option>
+</select>
+<button onclick="add()">新增</button>
+
+<input id="search" placeholder="🔍 搜尋" oninput="render()">
+
+<div class="progress"><div class="bar" id="bar"></div></div>
+
+<ul id="list"></ul>
+</div>
+
+<script>
+let tasks = JSON.parse(localStorage.getItem("tasks"))||[];
+let dark = localStorage.getItem("dark")==="true";
+if(dark)document.body.classList.add("dark");
+Notification.requestPermission();
+
+function save(){localStorage.setItem("tasks",JSON.stringify(tasks));}
+function render(){
+    const list=document.getElementById("list");
+    const q=search.value.toLowerCase();
+    list.innerHTML="";
+    let done=0;
+    tasks.forEach((t,i)=>{
+        if(!t.text.toLowerCase().includes(q))return;
+        if(t.done)done++;
+        const li=document.createElement("li");
+        li.draggable=true;
+        li.ondragstart=e=>e.dataTransfer.setData("i",i);
+        li.ondragover=e=>e.preventDefault();
+        li.ondrop=e=>{
+            const from=e.dataTransfer.getData("i");
+            tasks.splice(i,0,tasks.splice(from,1)[0]);
+            save();render();
+        };
+        li.innerHTML=`
+            <div>
+                <input type="checkbox" ${t.done?"checked":""} onchange="toggle(${i})">
+                <span class="${t.done?"done":""}">${t.text} ⏰${t.time||""} [${t.tag}]</span>
+            </div>
+            <button onclick="del(${i})">X</button>
+        `;
+        list.appendChild(li);
+    });
+    bar.style.width = tasks.length? (done/tasks.length*100)+"%":"0%";
+}
+function add(){
+    if(!text.value.trim())return;
+    tasks.push({text:text.value,time:time.value,tag:tag.value,done:false,notified:false});
+    text.value=time.value="";
+    save();render();
+}
+function toggle(i){tasks[i].done=!tasks[i].done;save();render();}
+function del(i){tasks.splice(i,1);save();render();}
+function toggleDark(){
+    document.body.classList.toggle("dark");
+    localStorage.setItem("dark",document.body.classList.contains("dark"));
+}
+setInterval(()=>{
+    const now=new Date().toTimeString().slice(0,5);
+    tasks.forEach(t=>{
+        if(t.time===now && !t.done && !t.notified){
+            new Notification("⏰ 提醒",{body:t.text});
+            t.notified=true; save();
+        }
+    });
+},1000);
+render();
+</script>
+</body>
+</html>
